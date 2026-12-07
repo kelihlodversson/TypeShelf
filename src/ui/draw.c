@@ -71,8 +71,7 @@ void draw_stipple(short vh, const Rect *r)
     vswr_mode(vh, MD_REPLACE);
 }
 
-/* Native x32 VDI currently rejects vst_alignment(). Its default is baseline
- * alignment, so translate our top coordinates using the current font height. */
+/* Use top alignment when available, or translate to the font's baseline. */
 static int text_y(short vh, int top)
 {
     short horizontal = -1, vertical = -1;

@@ -36,67 +36,45 @@ libcmini's configuration also needs Python 3 and kconfiglib:
 
 ## x32 (pTOS)
 
-    sudo apt-get install -y gcc gcc-multilib libc6-dev-x32     # Ubuntu
-    brew install x86_64-elf-gcc x86_64-elf-binutils    # macOS
+Install the pTOS x32 SDK from the pTOS source tree, then initialize the
+submodules and build the shared runtime.
 
-The compile-only `check-x86_64` target uses host `gcc` on x86_64 Linux and
-`x86_64-elf-gcc` elsewhere; override that compiler with `X86_CC`.
-
-`make x32 PTOS=../pTOS` links `build/x32/TYPESHLF.PRG` and generates its
-`TYPESHLF.RSC`. `PTOS` must point at a built pTOS source tree with
-`CONF_WITH_ELF_SHARED=y`, `CONF_WITH_LIBAES=y` and the x32 VDI enabled.
-CI pins the coordinated pTOS #955 runtime to
-`41e77f9d8bd1215207c511ebb318ada3eb1d6018`. Initialize pTOS's submodules
-before building:
-
+    bash tools/install-ptos-toolchain.sh x86_64
     git submodule update --init --recursive
-    make pc-x86_64-libaes-desktop_defconfig
-    make CROSS_COMPILE= -j4
+    make pc-x86_64-desktop_defconfig
+    make -j4
 
-This configuration uses the external shared libaes desktop with kernel AES
-disabled (`CONF_WITH_AES=n`). CI checks that the desktop links libaes and
-that the kernel contains no retired AES service entry points.
+In TypeShelf, run `make x32 PTOS=../pTOS` to build `TYPESHLF.PRG` and
+`TYPESHLF.RSC` under `build/x32/`. The build defaults to
+`x86_64-unknown-ptos-elfx32-gcc`. Use `X32_CROSS_COMPILE` to select an SDK at a
+specific path. CI pins the pTOS #1110 userspace VDI runtime.
 
-The build also requires `obj/gemlib/libgem.a` from that pTOS tree. It supplies
-the classic AES bindings and TypeShelf's own `aes_global`, `gl_apid` and
-`gl_ap_version`; `libaes.so` now exports the `mt_*` implementations. The archive
-must precede `-laes` in the link. Older pTOS builds with the classic bindings
-inside `libaes.so` do not provide this interface.
+TypeShelf uses the pTOS GEMlib archive for caller-owned AES bindings and
+ordinary GEMlib VDI parameter blocks with `libvdi.so`. It uses the startup
+object and shared `libc.so` from `obj/pt-libc-build`.
 
-The TypeShelf build uses native GCC 12 or newer and `objcopy` by default; override
-`X32_CC` and `X32_OBJCOPY` for a cross toolchain. It builds a separate x32
-copy of libcmini, so m68k, ARM and x32 builds can run in parallel.
+Install pTOS's staged `obj/ldso/runtime/GEMSYS` tree on the guest. It includes
+the x32 dynamic loader, libaes, libvdi, libc and shared FreeType. Keep
+`TYPESHLF.PRG` and `TYPESHLF.RSC` together. TypeShelf browses the system fonts
+in `\GEMSYS\FONTS` through userspace GDOS.
 
-Install the matching pTOS runtime (`LD.SO`, `libptos.so`, `libaes.so`) in
-`\GEMSYS\LIB\X32` on the guest. Keep `TYPESHLF.PRG` and `TYPESHLF.RSC`
-together. This is a pTOS executable, not a Linux x32 application.
-
-The x32 target is experimental: the pinned pTOS VDI client does not yet
-implement the font-name and metric queries TypeShelf needs, or font loading
-and scalable-font inquiries. Browsing and installing fonts therefore require
-further pTOS VDI support. Rejected queries return deterministic empty results.
-CI checks linking, ELF dependencies and ownership of the AES bindings, then
-boots TypeShelf, sends view/window shortcuts and checks its clean exit. This
-smoke test does not verify font browsing or installation.
-
-To run the same GUI smoke test, install QEMU, OVMF, mtools and dosfstools, then
-build pTOS's test desktop instead of the normal configuration above:
+For the GUI smoke test, install QEMU, OVMF, mtools, dosfstools and the DejaVu
+fonts. Build the pTOS test desktop and pass a TrueType font to the test.
 
     cd ../pTOS
-    make pc-x86_64-desktop-tests-builtin-cli_defconfig
-    make CROSS_COMPILE= -j4
-    make CROSS_COMPILE= -j4 x32-desktop-test
+    make pc-x86_64-desktop-tests_defconfig
+    make -j4 all x32-desktop-test
     cd ../TypeShelf
     make x32 PTOS=../pTOS
     python3 tests/emulator/x32.py --ptos ../pTOS \
         --ovmf-code /usr/share/OVMF/OVMF_CODE_4M.fd \
-        --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd
+        --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd \
+        --font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
 
-Screenshots and the guest log are saved under `build/emulator/x32/`. Override
-the firmware paths or pass `--qemu` for another installation.
+The test checks scalable font discovery and rendering, view changes,
+overlapping windows and clean exit. Screenshots and the guest log are saved
+under `build/emulator/x32/`. Override the firmware paths or pass `--qemu` for
+another installation.
 
-`make test-x32-adapter` runs host regression checks for native VDI failures,
-workstation capabilities and unavailable GDOS information. It needs the GEMlib
-submodule headers but no pTOS runtime, and also runs in the x32 CI job.
-
-`make check-x86_64` remains available as a compile-only portability check.
+`make check-x86_64` is a compile-only portability check. It uses host `gcc` on
+x86_64 Linux and `x86_64-elf-gcc` elsewhere. Use `X86_CC` to override the compiler.

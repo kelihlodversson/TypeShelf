@@ -5,10 +5,11 @@ installed, grouped by family and style, shows them as icons, samples or a list,
 installs new scalable fonts, and reports which OS and VDI/GDOS the machine has.
 
 It runs on m68k (TOS, EmuTOS and [pTOS](https://github.com/kelihlodversson/pTOS)) and on pTOS for
-ARM (tested under QEMU `virt-arm`), and works from 320x200 (ST low) up.  It is built with
-[gemlib](https://github.com/kelihlodversson/gemlib) and
-[libcmini](https://github.com/kelihlodversson/libcmini). An experimental x32 target links against
-pTOS’s shared AES and runtime libraries; font browsing needs further pTOS VDI support.  The design is in
+ARM and x32, with QEMU coverage for both pTOS targets. It works from 320x200 (ST low) up.
+It uses [GEMlib](https://github.com/kelihlodversson/gemlib) on all targets and
+[libcmini](https://github.com/kelihlodversson/pt-libc) on m68k and ARM. The x32 build
+links pTOS’s shared libaes, libvdi and pt/libc, with scalable fonts provided by userspace GDOS.
+The design is in
 [docs/superpowers/specs/2026-10-20-typeshelf-design.md](docs/superpowers/specs/2026-10-20-typeshelf-design.md).
 
 Run `TYPESHLF.PRG` with `TYPESHLF.RSC` (the toolbar's icons) in the same folder.

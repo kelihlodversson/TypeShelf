@@ -2,7 +2,7 @@
 """Exercise TypeShelf on the native pTOS libaes desktop.
 
 Reuses the pinned pTOS desktop test's PS/2 driver and private FAT disk fixture.
-Requires its desktop-tests configuration with embedded console and libaes.
+Requires the pTOS desktop-tests configuration and a TrueType font fixture.
 """
 import argparse
 import importlib.util
@@ -17,12 +17,25 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def screen_region(guest, name, left, top, right, bottom):
+    with (guest.output / (name + ".ppm")).open("rb") as frame:
+        assert frame.readline().strip() == b"P6"
+        width, height = map(int, frame.readline().split())
+        assert frame.readline().strip() == b"255"
+        pixels = frame.read()
+    assert 0 <= left < right <= width and 0 <= top < bottom <= height
+    assert len(pixels) == width * height * 3
+    return b"".join(pixels[(y * width + left) * 3:(y * width + right) * 3]
+                    for y in range(top, bottom))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ptos", type=Path, required=True)
     parser.add_argument("--qemu", default="qemu-system-x86_64")
     parser.add_argument("--ovmf-code", required=True)
     parser.add_argument("--ovmf-vars", required=True)
+    parser.add_argument("--font", type=Path, required=True, help="TrueType font to install in the guest")
     parser.add_argument("--output", type=Path, default=ROOT / "build/emulator/x32")
     parser.add_argument("--timeout", type=int, default=180)
     args = parser.parse_args()
@@ -32,7 +45,7 @@ def main():
     args.ovmf_vars = str(Path(args.ovmf_vars).resolve())
     if os.path.dirname(args.qemu):
         args.qemu = str(Path(args.qemu).resolve())
-    args.embedded_console = True
+    args.font = args.font.resolve(strict=True)
     spec = importlib.util.spec_from_file_location(
         "ptos_desktop", args.ptos / "tests/x32_desktop/run.py")
     desktop = importlib.util.module_from_spec(spec)
@@ -45,6 +58,9 @@ def main():
         if command[0] == "tools/mkhdisk.sh" and Path(command[1]).name == "system.img":
             folder = Path(command[3]).parent
             shutil.copy(ROOT / "build/x32/TYPESHLF.PRG", folder / "APPTEST.PRG")
+            fonts = folder / "GEMSYS" / "FONTS"
+            fonts.mkdir(exist_ok=True)
+            shutil.copy(args.font, fonts / "FIXTURE.TTF")
             command = command + [str(ROOT / "build/x32/TYPESHLF.RSC")]
         return original_run(command, *positional, **keywords)
 
@@ -76,21 +92,32 @@ def main():
         guest.key("ctrl-2")
         time.sleep(0.5)
         guest.screenshot("samples")
+        # Sample only the text inside the second card. The first is the
+        # built-in bitmap font, and the staged TrueType face is second.
+        specimen = screen_region(guest, "samples", 260, 279, 740, 301)
+        assert specimen.count(b"\x00\x00\x00") > 100, "Scalable font specimen was not drawn"
         guest.key("ctrl-3")
         time.sleep(0.5)
         guest.screenshot("list")
+        font_format = screen_region(guest, "list", 682, 195, 770, 209)
+        assert font_format.count(b"\x00\x00\x00") > 40, "Scalable font row was not drawn"
         guest.key("ctrl-n")
         time.sleep(0.5)
         guest.screenshot("two-windows")
+        overlap = (1043, 220, 1053, 240)
+        background = screen_region(guest, "list", *overlap)
+        assert screen_region(guest, "two-windows", *overlap) != background, "Second window was not drawn"
         guest.key("ctrl-w")
         time.sleep(0.5)
+        guest.screenshot("closed-second")
+        assert screen_region(guest, "closed-second", *overlap) == background, "Second window was not closed"
         assert exited not in guest.text(), "TypeShelf exited before Quit"
         guest.key("ctrl-q")
         text = guest.wait(exited + "0000")
         assert "process fault:" not in text, text[-3000:]
         assert text.count(exited) == 1, text[-3000:]
         guest.screenshot("exited")
-        print("TypeShelf x32: startup, view/window shortcuts and clean exit passed")
+        print("TypeShelf x32: scalable font listing and rendering, view/window shortcuts and clean exit passed")
     finally:
         guest.close()
 
