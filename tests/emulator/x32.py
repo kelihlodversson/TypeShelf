@@ -2,9 +2,10 @@
 """Exercise TypeShelf on the native pTOS libaes desktop.
 
 Reuses the pinned pTOS desktop test's PS/2 driver and private FAT disk fixture.
-Requires the pTOS desktop-tests configuration and a TrueType font fixture.
+Requires the pTOS desktop-tests configuration and DejaVu Sans 2.37.
 """
 import argparse
+from hashlib import sha256
 import importlib.util
 import os
 from pathlib import Path
@@ -29,13 +30,21 @@ def screen_region(guest, name, left, top, right, bottom):
                     for y in range(top, bottom))
 
 
+def check_glyph_mask(guest, frame, region, expected, description):
+    pixels = screen_region(guest, frame, *region)
+    # Compare glyph shapes independently of minor changes in grayscale values.
+    mask = bytes(value < 128 for value in pixels[::3])
+    actual = sha256(mask).hexdigest()
+    assert actual == expected, f"{description}: unexpected glyph mask {actual}"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ptos", type=Path, required=True)
     parser.add_argument("--qemu", default="qemu-system-x86_64")
     parser.add_argument("--ovmf-code", required=True)
     parser.add_argument("--ovmf-vars", required=True)
-    parser.add_argument("--font", type=Path, required=True, help="TrueType font to install in the guest")
+    parser.add_argument("--font", type=Path, required=True, help="Path to DejaVuSans.ttf (2.37)")
     parser.add_argument("--output", type=Path, default=ROOT / "build/emulator/x32")
     parser.add_argument("--timeout", type=int, default=180)
     args = parser.parse_args()
@@ -92,15 +101,20 @@ def main():
         guest.key("ctrl-2")
         time.sleep(0.5)
         guest.screenshot("samples")
-        # Sample only the text inside the second card. The first is the
-        # built-in bitmap font, and the staged TrueType face is second.
-        specimen = screen_region(guest, "samples", 260, 279, 740, 301)
-        assert specimen.count(b"\x00\x00\x00") > 100, "Scalable font specimen was not drawn"
+        # Reference masks come from the DejaVu Sans 2.37 specimen and list row
+        # in the pinned 1280x800 pTOS desktop. The system bitmap font is first.
+        check_glyph_mask(guest, "samples", (252, 277, 770, 303),
+                         "3bc657391f6664d58976300f3236d5b1ee2998dc4bf4049489324f026ec249f6",
+                         "DejaVu Sans pangram")
         guest.key("ctrl-3")
         time.sleep(0.5)
         guest.screenshot("list")
-        font_format = screen_region(guest, "list", 682, 195, 770, 209)
-        assert font_format.count(b"\x00\x00\x00") > 40, "Scalable font row was not drawn"
+        check_glyph_mask(guest, "list", (264, 194, 354, 210),
+                         "39ae11be0fe88d7dcefe2862ad79f61d35f255ee07be5214448c269989fae2df",
+                         "DejaVu Sans family name")
+        check_glyph_mask(guest, "list", (682, 194, 750, 210),
+                         "6e243969e4ee3682e6b6737f940aaa6d347c93eacf515c3e2d734f1fd191a68f",
+                         "TrueType format label")
         guest.key("ctrl-n")
         time.sleep(0.5)
         guest.screenshot("two-windows")

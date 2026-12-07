@@ -59,7 +59,7 @@ the x32 dynamic loader, libaes, libvdi, libc and shared FreeType. Keep
 in `\GEMSYS\FONTS` through userspace GDOS.
 
 For the GUI smoke test, install QEMU, OVMF, mtools, dosfstools and the DejaVu
-fonts. Build the pTOS test desktop and pass a TrueType font to the test.
+fonts. Build the pTOS test desktop and pass DejaVu Sans 2.37 to the test.
 
     cd ../pTOS
     make pc-x86_64-desktop-tests_defconfig
@@ -71,8 +71,9 @@ fonts. Build the pTOS test desktop and pass a TrueType font to the test.
         --ovmf-vars /usr/share/OVMF/OVMF_VARS_4M.fd \
         --font /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
 
-The test checks scalable font discovery and rendering, view changes,
-overlapping windows and clean exit. Screenshots and the guest log are saved
+The test checks the DejaVu Sans pangram, family name and TrueType format label
+against glyph masks, then verifies view changes, overlapping windows and clean
+exit. Screenshots and the guest log are saved
 under `build/emulator/x32/`. Override the firmware paths or pass `--qemu` for
 another installation.
 
