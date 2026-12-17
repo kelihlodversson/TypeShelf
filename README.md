@@ -7,7 +7,7 @@ installs new scalable fonts, and reports which OS and VDI/GDOS the machine has.
 It runs on m68k (TOS, EmuTOS and [pTOS](https://github.com/kelihlodversson/pTOS)) and on pTOS for
 ARM and x32, with QEMU coverage for both pTOS targets. It works from 320x200 (ST low) up.
 It uses [GEMlib](https://github.com/kelihlodversson/gemlib) on all targets and
-[libcmini](https://github.com/kelihlodversson/pt-libc) on m68k and ARM. The x32 build
+[ptLibc](https://github.com/kelihlodversson/ptLibc) on m68k and ARM. The x32 build
 links pTOS’s shared libaes, libvdi and pt/libc, with scalable fonts provided by userspace GDOS.
 The design is in
 [docs/superpowers/specs/2026-10-20-typeshelf-design.md](docs/superpowers/specs/2026-10-20-typeshelf-design.md).
